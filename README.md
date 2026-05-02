@@ -40,7 +40,7 @@ sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libssl-dev
    cd Perform-Note
    ```
 
-2. Install frontend dependencies:
+2. Install frontend dependencies: 
    ```bash
    npm install
    ```
