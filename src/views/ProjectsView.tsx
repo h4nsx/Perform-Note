@@ -1,16 +1,26 @@
 import { useState } from 'react';
-import { Search, Plus, FolderKanban, CheckSquare, FileText, Link2, Activity, MoreVertical, LayoutGrid, List as ListIcon, Clock, ArrowRight, Play, CheckCircle2 } from 'lucide-react';
-import { Project, Task, Note, Resource, TimelineEvent } from '../types';
-import { mockProjects, mockTasks, mockNotes, mockTimeline } from '../data/mockData';
+import { Search, Plus, FolderKanban, CheckSquare, FileText, Link2, Activity, Clock, ArrowRight, CheckCircle2, Globe, File as FileIcon, X } from 'lucide-react';
+import { Task, Note, Resource, TimelineEvent } from '../types';
+import { mockTimeline } from '../data/mockData';
+import { useAppContext } from '../context/AppContext';
 
 export default function ProjectsView() {
-  const [projects, setProjects] = useState<Project[]>(mockProjects);
-  const [activeProjectId, setActiveProjectId] = useState<string>(mockProjects[0].id);
+  const {
+    activeProjectId, setActiveProjectId,
+    navigateAndOpenNote, navigateAndOpenResource,
+    projects, setProjects,
+    tasks, setTasks,
+    notes, setNotes,
+    resources,
+  } = useAppContext();
   const [searchQuery, setSearchQuery] = useState("");
   const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'completed' | 'archived'>('active');
   const [activeTab, setActiveTab] = useState<'overview' | 'tasks' | 'notes' | 'resources' | 'activity'>('overview');
+  // UX-08: inline project creation
+  const [isCreatingProject, setIsCreatingProject] = useState(false);
+  const [newProjectName, setNewProjectName] = useState('');
 
-  const activeProject = projects.find(p => p.id === activeProjectId);
+  const activeProject = projects.find(p => p.id === activeProjectId) ?? null;
   
   const filteredProjects = projects.filter(p => {
     const matchesSearch = p.name.toLowerCase().includes(searchQuery.toLowerCase());
@@ -19,28 +29,64 @@ export default function ProjectsView() {
   });
 
   // Derived data
-  const projectTasks = mockTasks.filter(t => t.projectId === activeProjectId);
+  const projectTasks = tasks.filter(t => t.projectId === activeProjectId);
   const completedTasks = projectTasks.filter(t => t.completed).length;
   const progressPercent = projectTasks.length > 0 ? Math.round((completedTasks / projectTasks.length) * 100) : 0;
-  const projectNotes = mockNotes.filter(n => n.projectId === activeProjectId);
-  const projectActivity = mockTimeline.slice(0, 5); // mock scoped activity
+  const projectNotes = notes.filter(n => n.projectId === activeProjectId);
+  const projectResources = resources.filter(r => r.projectId === activeProjectId);
+  const projectActivity = mockTimeline.slice(0, 5);
 
-  const createProject = () => {
-    const name = prompt("Enter project name:");
-    if (!name) return;
-    const newProject: Project = {
+  const handleCreateProject = () => {
+    if (!newProjectName.trim()) { setIsCreatingProject(false); return; }
+    const newProject = {
       id: `p-${Date.now()}`,
-      name,
+      name: newProjectName.trim(),
       description: 'A new workspace',
       color: 'from-blue-500 to-cyan-500',
-      status: 'active',
+      status: 'active' as const,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       tasksCompleted: 0,
-      tasksTotal: 0
+      tasksTotal: 0,
     };
-    setProjects([newProject, ...projects]);
+    setProjects(prev => [newProject, ...prev]);
+    setNewProjectName('');
+    setIsCreatingProject(false);
     setActiveProjectId(newProject.id);
+  };
+
+  // UX-17: action button handlers
+  const handleAddProjectTask = () => {
+    if (!activeProjectId) return;
+    const newTask = {
+      id: `t-${Date.now()}`,
+      title: 'New Task',
+      projectId: activeProjectId,
+      dateCategory: 'today' as const,
+      dueDate: new Date().toISOString(),
+      completed: false,
+      status: 'todo' as const,
+      priority: 'medium' as const,
+    };
+    setTasks(prev => [...prev, newTask]);
+    setActiveTab('tasks');
+  };
+
+  const handleAddProjectNote = () => {
+    if (!activeProjectId) return;
+    const newNote = {
+      id: `n-${Date.now()}`,
+      title: '',
+      content: { type: 'doc', content: [{ type: 'paragraph' }] },
+      projectId: activeProjectId,
+      tags: [],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      linkedTaskIds: [],
+      linkedResourceIds: [],
+    };
+    setNotes(prev => [newNote, ...prev]);
+    navigateAndOpenNote(newNote.id);
   };
 
   return (
@@ -51,8 +97,27 @@ export default function ProjectsView() {
         <div className="p-4 border-b border-slate-800/80 flex flex-col gap-4 bg-slate-900/20">
            <div className="flex items-center justify-between">
              <h3 className="font-semibold text-white flex items-center gap-2"><FolderKanban className="w-4 h-4 text-purple-400"/> Workspaces</h3>
-             <button onClick={createProject} className="p-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors"><Plus className="w-4 h-4"/></button>
+             <button onClick={() => setIsCreatingProject(true)} className="p-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors" aria-label="New project"><Plus className="w-4 h-4"/></button>
            </div>
+           {/* UX-08: inline project creation */}
+           {isCreatingProject && (
+             <div className="flex gap-2">
+               <input
+                 autoFocus
+                 type="text"
+                 value={newProjectName}
+                 onChange={e => setNewProjectName(e.target.value)}
+                 onKeyDown={e => {
+                   if (e.key === 'Enter') handleCreateProject();
+                   if (e.key === 'Escape') { setIsCreatingProject(false); setNewProjectName(''); }
+                 }}
+                 placeholder="Project name..."
+                 className="flex-1 bg-slate-900 border border-blue-500/50 text-white text-sm rounded-lg px-3 py-1.5 focus:outline-none"
+               />
+               <button onClick={handleCreateProject} className="p-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors" aria-label="Save"><Plus className="w-4 h-4"/></button>
+               <button onClick={() => { setIsCreatingProject(false); setNewProjectName(''); }} className="p-1.5 text-slate-400 hover:text-red-400 transition-colors" aria-label="Cancel"><X className="w-4 h-4"/></button>
+             </div>
+           )}
            <div className="relative">
              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
              <input type="text" placeholder="Search projects..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="w-full bg-slate-900/50 border border-slate-700/50 rounded-xl pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-blue-500/50 transition-colors" />
@@ -70,7 +135,7 @@ export default function ProjectsView() {
         <div className="flex-1 overflow-y-auto custom-scrollbar p-2 space-y-2">
           {filteredProjects.map(project => {
             const isActive = activeProjectId === project.id;
-            const pt = mockTasks.filter(t => t.projectId === project.id);
+            const pt = tasks.filter(t => t.projectId === project.id);
             const pCompleted = pt.filter(t => t.completed).length;
             const pTotal = pt.length;
             const pct = pTotal > 0 ? Math.round((pCompleted / pTotal) * 100) : 0;
@@ -116,14 +181,15 @@ export default function ProjectsView() {
                   <p className="text-slate-400 text-sm max-w-2xl leading-relaxed mb-6">{activeProject.description}</p>
                   
                   <div className="flex flex-wrap items-center gap-3">
-                    <button className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors shadow-lg shadow-blue-500/20">
+                    {/* UX-17: wired up action buttons */}
+                    <button onClick={handleAddProjectTask} className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors shadow-lg shadow-blue-500/20">
                       <Plus className="w-4 h-4"/> Task
                     </button>
-                    <button className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors border border-slate-700">
+                    <button onClick={handleAddProjectNote} className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors border border-slate-700">
                       <FileText className="w-4 h-4 text-emerald-400"/> Note
                     </button>
-                    <button className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors border border-slate-700">
-                      <Link2 className="w-4 h-4 text-purple-400"/> Resource
+                    <button onClick={() => navigateAndOpenResource(resources[0]?.id ?? '')} className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors border border-slate-700">
+                      <Link2 className="w-4 h-4 text-purple-400"/> Resource Vault
                     </button>
                   </div>
                 </div>
@@ -229,14 +295,14 @@ export default function ProjectsView() {
                {activeTab === 'notes' && (
                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                    {projectNotes.map(note => (
-                     <div key={note.id} className="bg-[#1e293b]/40 border border-slate-800/80 hover:border-slate-600 rounded-xl p-5 transition-all cursor-pointer group flex flex-col min-h-[140px]">
+                     <div key={note.id} onClick={() => navigateAndOpenNote(note.id)} className="bg-[#1e293b]/40 border border-slate-800/80 hover:border-slate-600 rounded-xl p-5 transition-all cursor-pointer group flex flex-col min-h-[140px]">
                         <h4 className="font-semibold text-slate-200 group-hover:text-blue-400 transition-colors mb-2">{note.title || 'Untitled Note'}</h4>
                         <div className="flex flex-wrap gap-1.5 mb-4 mt-auto pt-4">
                           {note.tags.map(t => <span key={t} className="text-[10px] px-1.5 py-0.5 bg-slate-800 text-slate-400 rounded border border-slate-700">#{t}</span>)}
                         </div>
                         <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-500 border-t border-slate-800/80 pt-3">
                            <span>{new Date(note.updatedAt).toLocaleDateString()}</span>
-                           <span className="flex items-center gap-1">Open <ArrowRight className="w-3 h-3"/></span>
+                           <span className="flex items-center gap-1 group-hover:text-blue-400 transition-colors">Open <ArrowRight className="w-3 h-3"/></span>
                         </div>
                      </div>
                    ))}
@@ -245,10 +311,28 @@ export default function ProjectsView() {
                )}
                
                {activeTab === 'resources' && (
-                 <div className="flex flex-col items-center justify-center py-20 text-slate-500 bg-[#1e293b]/20 border border-dashed border-slate-800/80 rounded-2xl">
-                    <Link2 className="w-12 h-12 mb-4 text-slate-700" />
-                    <p className="mb-4">Resources module coming next</p>
-                    <button className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-sm transition-colors">Add Resource</button>
+                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                   {projectResources.map(resource => (
+                     <div key={resource.id} onClick={() => navigateAndOpenResource(resource.id)} className="bg-[#1e293b]/40 border border-slate-800/80 hover:border-slate-600 rounded-xl p-4 transition-all group flex items-start gap-3 cursor-pointer">
+                       <div className={`p-2.5 rounded-lg shrink-0 ${resource.type === 'pdf' ? 'bg-rose-500/10 text-rose-400' : 'bg-blue-500/10 text-blue-400'}`}>
+                         {resource.type === 'pdf' ? <FileIcon className="w-5 h-5"/> : <Globe className="w-5 h-5"/>}
+                       </div>
+                       <div className="min-w-0 flex-1">
+                         <h4 className="font-semibold text-slate-200 truncate group-hover:text-blue-400 transition-colors">{resource.title}</h4>
+                         <p className="text-xs text-slate-500 truncate mb-2">{resource.domain || resource.link}</p>
+                         <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-600">
+                           <span>{new Date(resource.createdAt).toLocaleDateString()}</span>
+                           <span className="flex items-center gap-1 group-hover:text-blue-400 transition-colors">Open <ArrowRight className="w-3 h-3"/></span>
+                         </div>
+                       </div>
+                     </div>
+                   ))}
+                   {projectResources.length === 0 && (
+                     <div className="col-span-full flex flex-col items-center justify-center py-20 text-slate-500 bg-[#1e293b]/20 border border-dashed border-slate-800/80 rounded-2xl">
+                        <Link2 className="w-12 h-12 mb-4 text-slate-700" />
+                        <p>No resources linked to this project yet.</p>
+                     </div>
+                   )}
                  </div>
                )}
                
@@ -276,6 +360,10 @@ export default function ProjectsView() {
           <div className="flex-1 flex flex-col items-center justify-center text-slate-500 gap-4 bg-[#1e293b]/20">
              <FolderKanban className="w-12 h-12 text-slate-700" />
              <p>Select a project workspace or create a new one.</p>
+             {/* UX-20: actionable empty state */}
+             <button onClick={() => setIsCreatingProject(true)} className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium rounded-xl transition-colors">
+               <Plus className="w-4 h-4"/> New Project
+             </button>
           </div>
         )}
       </div>

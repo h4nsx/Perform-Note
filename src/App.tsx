@@ -1,26 +1,22 @@
-import { useState } from 'react';
+import { useAppContext } from './context/AppContext';
 import { Settings } from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
+import CommandPalette from './components/CommandPalette';
 import DashboardView from './views/DashboardView';
 import InboxView from './views/InboxView';
 import TasksView from './views/TasksView';
 import NotesView from './views/NotesView';
 import ProjectsView from './views/ProjectsView';
 import ResourcesView from './views/ResourcesView';
-import { InboxItem } from './types';
 
 function App() {
-  const [activeTab, setActiveTab] = useState('dashboard');
-  const [inboxItems, setInboxItems] = useState<InboxItem[]>([
-    { id: 1, text: "Random thought on Rust...", date: "2 hours ago", type: 'idea' },
-    { id: 2, text: "Resource: GitHub Repo", date: "4 hours ago", type: 'link' },
-    { id: 3, text: "Need to review PR #124", date: "Yesterday", type: 'task' }
-  ]);
+  const { activeTab, inboxItems } = useAppContext();
 
   return (
     <div className="flex h-screen bg-[#0f172a] text-slate-100 font-sans selection:bg-blue-500/30 overflow-hidden">
-      <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} inboxCount={inboxItems.length} />
+      <CommandPalette />
+      <Sidebar inboxCount={inboxItems.length} />
 
       {/* Main Content */}
       <main className="flex-1 flex flex-col h-full bg-gradient-to-br from-[#0f172a] to-[#0b1120] relative w-full overflow-hidden">
@@ -29,7 +25,7 @@ function App() {
         {/* Scrollable Area */}
         <div className="flex-1 overflow-y-auto p-4 md:p-8 custom-scrollbar relative">
           {activeTab === 'dashboard' && <DashboardView />}
-          {activeTab === 'inbox' && <InboxView items={inboxItems} setItems={setInboxItems} />}
+          {activeTab === 'inbox' && <InboxView />}
           {activeTab === 'tasks' && <TasksView />}
           {activeTab === 'notes' && <NotesView />}
           {activeTab === 'projects' && <ProjectsView />}
