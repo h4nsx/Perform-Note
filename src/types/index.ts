@@ -1,7 +1,11 @@
 export interface Project {
   id: string;
   name: string;
+  description: string;
   color: string;
+  status: 'active' | 'completed' | 'archived';
+  createdAt: string;
+  updatedAt: string;
   tasksCompleted: number;
   tasksTotal: number;
 }
@@ -36,10 +40,15 @@ export interface TimelineEvent {
 
 export interface Resource {
   id: string;
+  type: 'url' | 'pdf';
   title: string;
-  url: string;
+  link: string;
+  domain?: string;
   projectId?: string | null;
-  dateAdded: string;
+  tags: string[];
+  createdAt: string;
+  linkedNoteIds?: string[];
+  linkedTaskIds?: string[];
 }
 
 export interface Note {

@@ -6,6 +6,8 @@ import DashboardView from './views/DashboardView';
 import InboxView from './views/InboxView';
 import TasksView from './views/TasksView';
 import NotesView from './views/NotesView';
+import ProjectsView from './views/ProjectsView';
+import ResourcesView from './views/ResourcesView';
 import { InboxItem } from './types';
 
 function App() {
@@ -30,8 +32,10 @@ function App() {
           {activeTab === 'inbox' && <InboxView items={inboxItems} setItems={setInboxItems} />}
           {activeTab === 'tasks' && <TasksView />}
           {activeTab === 'notes' && <NotesView />}
+          {activeTab === 'projects' && <ProjectsView />}
+          {activeTab === 'vault' && <ResourcesView />}
           
-          {activeTab !== 'dashboard' && activeTab !== 'inbox' && activeTab !== 'tasks' && activeTab !== 'notes' && (
+          {activeTab !== 'dashboard' && activeTab !== 'inbox' && activeTab !== 'tasks' && activeTab !== 'notes' && activeTab !== 'projects' && activeTab !== 'vault' && (
             <div className="flex flex-col items-center justify-center h-64 border-2 border-dashed border-slate-800/50 rounded-2xl bg-slate-900/20 mx-auto max-w-4xl mt-10">
               <div className="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center mb-4 text-slate-400">
                 <Settings className="w-6 h-6 animate-spin-slow" />

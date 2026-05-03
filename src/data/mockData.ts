@@ -1,9 +1,9 @@
 import { Project, Task, TimelineEvent, Note, Resource } from '../types';
 
 export const mockProjects: Project[] = [
-  { id: 'p1', name: 'Personal OS', color: 'from-blue-500 to-indigo-500', tasksCompleted: 12, tasksTotal: 24 },
-  { id: 'p2', name: 'AI Logistics API', color: 'from-emerald-500 to-teal-500', tasksCompleted: 3, tasksTotal: 10 },
-  { id: 'p3', name: 'Writing Vault', color: 'from-purple-500 to-pink-500', tasksCompleted: 8, tasksTotal: 8 },
+  { id: 'p1', name: 'Personal OS', description: 'Building the ultimate productivity operating system.', color: 'from-blue-500 to-indigo-500', status: 'active', createdAt: '2026-04-01T10:00:00Z', updatedAt: '2026-05-02T10:00:00Z', tasksCompleted: 12, tasksTotal: 24 },
+  { id: 'p2', name: 'AI Logistics API', description: 'API for managing global shipping routes using LLMs.', color: 'from-emerald-500 to-teal-500', status: 'active', createdAt: '2026-04-15T08:30:00Z', updatedAt: '2026-05-01T14:20:00Z', tasksCompleted: 3, tasksTotal: 10 },
+  { id: 'p3', name: 'Writing Vault', description: 'Centralized repository for all long-form essays and drafts.', color: 'from-purple-500 to-pink-500', status: 'completed', createdAt: '2026-01-10T09:00:00Z', updatedAt: '2026-03-20T16:00:00Z', tasksCompleted: 8, tasksTotal: 8 },
 ];
 
 export const mockTasks: Task[] = [
@@ -55,5 +55,31 @@ export const mockNotes: Note[] = [
     updatedAt: '2026-05-03T09:30:00Z',
     linkedTaskIds: ['t2'],
     linkedResourceIds: []
+  }
+];
+
+export const mockResources: Resource[] = [
+  {
+    id: 'r1',
+    type: 'url',
+    title: 'OAuth 2.0 Simplified',
+    link: 'https://oauth.net/2/',
+    domain: 'oauth.net',
+    projectId: 'p2',
+    tags: ['auth', 'backend'],
+    createdAt: '2026-05-02T10:00:00Z',
+    linkedTaskIds: ['t1'],
+    linkedNoteIds: ['n1']
+  },
+  {
+    id: 'r2',
+    type: 'pdf',
+    title: 'Tauri Architecture Guide.pdf',
+    link: 'file://local/tauri-arch.pdf',
+    projectId: null,
+    tags: ['desktop', 'rust'],
+    createdAt: '2026-05-03T09:15:00Z',
+    linkedTaskIds: ['t4'],
+    linkedNoteIds: []
   }
 ];
