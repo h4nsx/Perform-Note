@@ -6,9 +6,24 @@ import TaskItem from '@tiptap/extension-task-item';
 import Highlight from '@tiptap/extension-highlight';
 import Link from '@tiptap/extension-link';
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
+import Underline from '@tiptap/extension-underline';
+import Superscript from '@tiptap/extension-superscript';
+import Subscript from '@tiptap/extension-subscript';
+import TextAlign from '@tiptap/extension-text-align';
+import Image from '@tiptap/extension-image';
+import { Table } from '@tiptap/extension-table';
+import { TableRow } from '@tiptap/extension-table-row';
+import { TableHeader } from '@tiptap/extension-table-header';
+import { TableCell } from '@tiptap/extension-table-cell';
 import { createLowlight } from 'lowlight';
 
-import { Search, Plus, Hash, FolderKanban, CheckSquare, FileText, Link2, Bold, Italic, List, ListOrdered, Quote, Code, Heading1, Heading2, CheckCircle2, X, ChevronLeft, Save } from 'lucide-react';
+import { 
+  Search, Plus, Hash, FolderKanban, CheckSquare, FileText, Link2, Bold, Italic, 
+  List, ListOrdered, Code, CheckCircle2, X, ChevronLeft, Save,
+  Undo, Redo, Strikethrough, Underline as UnderlineIcon, Superscript as SuperscriptIcon, Subscript as SubscriptIcon,
+  AlignLeft, AlignCenter, AlignRight, Link as LinkIcon, Unlink, ImageIcon, Table as TableIcon,
+  Minus, ChevronDown, SquareTerminal, Globe
+} from 'lucide-react';
 import { Note } from '../types';
 import { useAppContext } from '../context/AppContext';
 
@@ -32,6 +47,12 @@ export default function NotesView() {
   const [saveStatus, setSaveStatus] = useState<'saved' | 'unsaved' | 'saving'>('saved');
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [showMobileList, setShowMobileList] = useState(false);
+  const [showTextStructureMenu, setShowTextStructureMenu] = useState(false);
+  const [showInsertMenu, setShowInsertMenu] = useState(false);
+
+  // Inline Insert Dialog
+  const [insertMode, setInsertMode] = useState<'link' | 'image' | 'task' | 'resource' | 'project' | null>(null);
+  const [insertValue, setInsertValue] = useState('');
 
   const activeNote = notes.find(n => n.id === activeNoteId) ?? null;
 
@@ -50,6 +71,15 @@ export default function NotesView() {
       Highlight,
       Link.configure({ openOnClick: false }),
       CodeBlockLowlight.configure({ lowlight }),
+      Underline,
+      Superscript,
+      Subscript,
+      TextAlign.configure({ types: ['heading', 'paragraph'] }),
+      Image,
+      Table.configure({ resizable: true }),
+      TableRow,
+      TableHeader,
+      TableCell,
     ],
     content: activeNote?.content || '',
     editorProps: {
@@ -176,28 +206,99 @@ export default function NotesView() {
       <div className="flex-1 flex flex-col bg-slate-950/50 border border-slate-800/80 rounded-2xl overflow-hidden min-w-0 shadow-inner">
         {activeNote && editor ? (
           <>
-            {/* Toolbar */}
-            <div className="h-14 border-b border-slate-800/80 px-4 flex items-center justify-between shrink-0 bg-[#1e293b]/90 backdrop-blur z-10">
-              <div className="flex items-center gap-1">
-                {/* UX-02: Mobile document switcher button */}
+            {/* Enhanced Toolbar */}
+            <div className="border-b border-slate-800/80 px-4 py-2 flex items-center justify-between shrink-0 bg-[#1e293b]/90 backdrop-blur z-10 flex-wrap gap-2">
+              <div className="flex items-center gap-1 flex-wrap">
+                {/* Mobile doc switcher */}
                 <button onClick={() => setShowMobileList(true)} className="md:hidden p-1.5 rounded hover:bg-slate-700 text-slate-400 mr-2 transition-colors" aria-label="Browse documents">
                   <ChevronLeft className="w-4 h-4" />
                 </button>
-                <button onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()} className={`p-1.5 rounded hover:bg-slate-700 transition-colors ${editor.isActive('heading', { level: 1 }) ? 'bg-slate-700 text-white' : 'text-slate-400'}`} aria-label="Heading 1"><Heading1 className="w-4 h-4"/></button>
-                <button onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} className={`p-1.5 rounded hover:bg-slate-700 transition-colors ${editor.isActive('heading', { level: 2 }) ? 'bg-slate-700 text-white' : 'text-slate-400'}`} aria-label="Heading 2"><Heading2 className="w-4 h-4"/></button>
-                <div className="w-px h-5 bg-slate-700 mx-2"></div>
-                <button onClick={() => editor.chain().focus().toggleBold().run()} className={`p-1.5 rounded hover:bg-slate-700 transition-colors ${editor.isActive('bold') ? 'bg-slate-700 text-white' : 'text-slate-400'}`} aria-label="Bold"><Bold className="w-4 h-4"/></button>
-                <button onClick={() => editor.chain().focus().toggleItalic().run()} className={`p-1.5 rounded hover:bg-slate-700 transition-colors ${editor.isActive('italic') ? 'bg-slate-700 text-white' : 'text-slate-400'}`} aria-label="Italic"><Italic className="w-4 h-4"/></button>
-                <div className="w-px h-5 bg-slate-700 mx-2"></div>
-                <button onClick={() => editor.chain().focus().toggleBulletList().run()} className={`p-1.5 rounded hover:bg-slate-700 transition-colors ${editor.isActive('bulletList') ? 'bg-slate-700 text-white' : 'text-slate-400'}`} aria-label="Bullet list"><List className="w-4 h-4"/></button>
-                <button onClick={() => editor.chain().focus().toggleOrderedList().run()} className={`p-1.5 rounded hover:bg-slate-700 transition-colors ${editor.isActive('orderedList') ? 'bg-slate-700 text-white' : 'text-slate-400'}`} aria-label="Numbered list"><ListOrdered className="w-4 h-4"/></button>
-                <button onClick={() => editor.chain().focus().toggleTaskList().run()} className={`p-1.5 rounded hover:bg-slate-700 transition-colors ${editor.isActive('taskList') ? 'bg-slate-700 text-white' : 'text-slate-400'}`} aria-label="Task list"><CheckSquare className="w-4 h-4"/></button>
-                <div className="w-px h-5 bg-slate-700 mx-2"></div>
-                <button onClick={() => editor.chain().focus().toggleBlockquote().run()} className={`p-1.5 rounded hover:bg-slate-700 transition-colors ${editor.isActive('blockquote') ? 'bg-slate-700 text-white' : 'text-slate-400'}`} aria-label="Blockquote"><Quote className="w-4 h-4"/></button>
-                <button onClick={() => editor.chain().focus().toggleCodeBlock().run()} className={`p-1.5 rounded hover:bg-slate-700 transition-colors ${editor.isActive('codeBlock') ? 'bg-slate-700 text-white' : 'text-slate-400'}`} aria-label="Code block"><Code className="w-4 h-4"/></button>
+                
+                {/* 1.1 History */}
+                <button onClick={() => editor.chain().focus().undo().run()} disabled={!editor.can().undo()} className="p-1.5 rounded hover:bg-slate-700 text-slate-400 disabled:opacity-50"><Undo className="w-4 h-4"/></button>
+                <button onClick={() => editor.chain().focus().redo().run()} disabled={!editor.can().redo()} className="p-1.5 rounded hover:bg-slate-700 text-slate-400 disabled:opacity-50"><Redo className="w-4 h-4"/></button>
+                <div className="w-px h-5 bg-slate-700 mx-1"></div>
+
+                {/* 1.2 Text Structure Dropdown */}
+                <div className="relative">
+                  <button onClick={() => setShowTextStructureMenu(!showTextStructureMenu)} className="flex items-center gap-1 p-1.5 rounded hover:bg-slate-700 text-slate-300 text-sm font-medium">
+                    {editor.isActive('heading', { level: 1 }) ? 'Heading 1' : editor.isActive('heading', { level: 2 }) ? 'Heading 2' : editor.isActive('heading', { level: 3 }) ? 'Heading 3' : 'Normal Text'}
+                    <ChevronDown className="w-3 h-3 text-slate-500" />
+                  </button>
+                  {showTextStructureMenu && (
+                    <div className="absolute top-full left-0 mt-1 w-40 bg-slate-800 border border-slate-700 rounded-lg shadow-xl z-50 py-1" onClick={() => setShowTextStructureMenu(false)}>
+                      <button onClick={() => editor.chain().focus().setParagraph().run()} className={`w-full text-left px-3 py-1.5 text-sm hover:bg-slate-700 ${editor.isActive('paragraph') ? 'text-white bg-slate-700' : 'text-slate-300'}`}>Normal Text</button>
+                      <button onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()} className={`w-full text-left px-3 py-1.5 text-lg font-bold hover:bg-slate-700 ${editor.isActive('heading', { level: 1 }) ? 'text-white bg-slate-700' : 'text-slate-300'}`}>Heading 1</button>
+                      <button onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} className={`w-full text-left px-3 py-1.5 text-base font-bold hover:bg-slate-700 ${editor.isActive('heading', { level: 2 }) ? 'text-white bg-slate-700' : 'text-slate-300'}`}>Heading 2</button>
+                      <button onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()} className={`w-full text-left px-3 py-1.5 text-sm font-bold hover:bg-slate-700 ${editor.isActive('heading', { level: 3 }) ? 'text-white bg-slate-700' : 'text-slate-300'}`}>Heading 3</button>
+                    </div>
+                  )}
+                </div>
+                <button onClick={() => editor.chain().focus().toggleBulletList().run()} className={`p-1.5 rounded hover:bg-slate-700 transition-colors ${editor.isActive('bulletList') ? 'bg-slate-700 text-white' : 'text-slate-400'}`} title="Bullet list"><List className="w-4 h-4"/></button>
+                <button onClick={() => editor.chain().focus().toggleOrderedList().run()} className={`p-1.5 rounded hover:bg-slate-700 transition-colors ${editor.isActive('orderedList') ? 'bg-slate-700 text-white' : 'text-slate-400'}`} title="Numbered list"><ListOrdered className="w-4 h-4"/></button>
+                <div className="w-px h-5 bg-slate-700 mx-1"></div>
+
+                {/* 1.3 Inline Formatting */}
+                <button onClick={() => editor.chain().focus().toggleBold().run()} className={`p-1.5 rounded hover:bg-slate-700 transition-colors ${editor.isActive('bold') ? 'bg-slate-700 text-white' : 'text-slate-400'}`} title="Bold"><Bold className="w-4 h-4"/></button>
+                <button onClick={() => editor.chain().focus().toggleItalic().run()} className={`p-1.5 rounded hover:bg-slate-700 transition-colors ${editor.isActive('italic') ? 'bg-slate-700 text-white' : 'text-slate-400'}`} title="Italic"><Italic className="w-4 h-4"/></button>
+                <button onClick={() => editor.chain().focus().toggleStrike().run()} className={`p-1.5 rounded hover:bg-slate-700 transition-colors ${editor.isActive('strike') ? 'bg-slate-700 text-white' : 'text-slate-400'}`} title="Strikethrough"><Strikethrough className="w-4 h-4"/></button>
+                <button onClick={() => editor.chain().focus().toggleUnderline().run()} className={`p-1.5 rounded hover:bg-slate-700 transition-colors ${editor.isActive('underline') ? 'bg-slate-700 text-white' : 'text-slate-400'}`} title="Underline"><UnderlineIcon className="w-4 h-4"/></button>
+                <div className="w-px h-5 bg-slate-700 mx-1"></div>
+
+                {/* 1.6 Advanced Text */}
+                <button onClick={() => editor.chain().focus().toggleSuperscript().run()} className={`p-1.5 rounded hover:bg-slate-700 transition-colors ${editor.isActive('superscript') ? 'bg-slate-700 text-white' : 'text-slate-400'}`} title="Superscript"><SuperscriptIcon className="w-4 h-4"/></button>
+                <button onClick={() => editor.chain().focus().toggleSubscript().run()} className={`p-1.5 rounded hover:bg-slate-700 transition-colors ${editor.isActive('subscript') ? 'bg-slate-700 text-white' : 'text-slate-400'}`} title="Subscript"><SubscriptIcon className="w-4 h-4"/></button>
+                <div className="w-px h-5 bg-slate-700 mx-1"></div>
+
+                {/* 1.7 Alignment */}
+                <div className="flex bg-slate-900/50 rounded p-0.5">
+                  <button onClick={() => editor.chain().focus().setTextAlign('left').run()} className={`p-1 rounded transition-colors ${editor.isActive({ textAlign: 'left' }) ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white'}`} title="Align left"><AlignLeft className="w-3.5 h-3.5"/></button>
+                  <button onClick={() => editor.chain().focus().setTextAlign('center').run()} className={`p-1 rounded transition-colors ${editor.isActive({ textAlign: 'center' }) ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white'}`} title="Align center"><AlignCenter className="w-3.5 h-3.5"/></button>
+                  <button onClick={() => editor.chain().focus().setTextAlign('right').run()} className={`p-1 rounded transition-colors ${editor.isActive({ textAlign: 'right' }) ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white'}`} title="Align right"><AlignRight className="w-3.5 h-3.5"/></button>
+                </div>
+                <div className="w-px h-5 bg-slate-700 mx-1"></div>
+
+                {/* 1.4 Developer Tools */}
+                <button onClick={() => editor.chain().focus().toggleCode().run()} className={`p-1.5 rounded hover:bg-slate-700 transition-colors ${editor.isActive('code') ? 'bg-slate-700 text-white' : 'text-slate-400'}`} title="Inline code"><Code className="w-4 h-4"/></button>
+                <button onClick={() => editor.chain().focus().toggleCodeBlock().run()} className={`p-1.5 rounded hover:bg-slate-700 transition-colors ${editor.isActive('codeBlock') ? 'bg-slate-700 text-white' : 'text-slate-400'}`} title="Code block"><SquareTerminal className="w-4 h-4"/></button>
+                <div className="w-px h-5 bg-slate-700 mx-1"></div>
+
+                {/* 1.5 Linking */}
+                <button onClick={() => {
+                  if (editor.isActive('link')) {
+                    editor.chain().focus().unsetLink().run();
+                  } else {
+                    setInsertMode('link');
+                    setInsertValue('');
+                  }
+                }} className={`p-1.5 rounded hover:bg-slate-700 transition-colors ${editor.isActive('link') ? 'bg-slate-700 text-white' : 'text-slate-400'}`} title={editor.isActive('link') ? 'Remove link' : 'Insert link'}>
+                  {editor.isActive('link') ? <Unlink className="w-4 h-4"/> : <LinkIcon className="w-4 h-4"/>}
+                </button>
+                <div className="w-px h-5 bg-slate-700 mx-1"></div>
+
+                {/* 1.8 Insert / Add Button */}
+                <div className="relative">
+                  <button onClick={() => setShowInsertMenu(!showInsertMenu)} className="flex items-center gap-1.5 bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 px-2 py-1.5 rounded text-sm font-medium transition-colors">
+                    <Plus className="w-4 h-4" /> Insert
+                  </button>
+                  {showInsertMenu && (
+                    <div className="absolute top-full left-0 mt-1 w-48 bg-slate-800 border border-slate-700 rounded-lg shadow-xl z-50 py-1" onClick={() => setShowInsertMenu(false)}>
+                      <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Elements</div>
+                      <button onClick={() => { setInsertMode('image'); setInsertValue(''); }} className="w-full text-left px-3 py-1.5 text-sm hover:bg-slate-700 text-slate-300 flex items-center gap-2"><ImageIcon className="w-3.5 h-3.5"/> Image</button>
+                      <button onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()} className="w-full text-left px-3 py-1.5 text-sm hover:bg-slate-700 text-slate-300 flex items-center gap-2"><TableIcon className="w-3.5 h-3.5"/> Table</button>
+                      <button onClick={() => editor.chain().focus().toggleCodeBlock().run()} className="w-full text-left px-3 py-1.5 text-sm hover:bg-slate-700 text-slate-300 flex items-center gap-2"><SquareTerminal className="w-3.5 h-3.5"/> Code block</button>
+                      <button onClick={() => editor.chain().focus().setHorizontalRule().run()} className="w-full text-left px-3 py-1.5 text-sm hover:bg-slate-700 text-slate-300 flex items-center gap-2"><Minus className="w-3.5 h-3.5"/> Divider</button>
+                      
+                      <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 border-t border-slate-700/50 mt-1 pt-2">References</div>
+                      <button onClick={() => { setInsertMode('task'); setInsertValue(''); }} className="w-full text-left px-3 py-1.5 text-sm hover:bg-slate-700 text-slate-300 flex items-center gap-2"><CheckSquare className="w-3.5 h-3.5"/> Task</button>
+                      <button onClick={() => { setInsertMode('resource'); setInsertValue(''); }} className="w-full text-left px-3 py-1.5 text-sm hover:bg-slate-700 text-slate-300 flex items-center gap-2"><Globe className="w-3.5 h-3.5"/> Resource</button>
+                      <button onClick={() => { setInsertMode('project'); setInsertValue(''); }} className="w-full text-left px-3 py-1.5 text-sm hover:bg-slate-700 text-slate-300 flex items-center gap-2"><FolderKanban className="w-3.5 h-3.5"/> Project</button>
+                    </div>
+                  )}
+                </div>
               </div>
-              {/* UX-11: Real save status */}
-              <div className={`flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider ${saveLabelColor} bg-slate-900/50 px-2 py-1 rounded-full border border-slate-800`}>
+              {/* Save Status */}
+              <div className={`flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider ${saveLabelColor} bg-slate-900/50 px-2 py-1 rounded-full border border-slate-800 ml-auto`}>
                 {saveStatus === 'saved' && <Save className="w-3 h-3" />}
                 {saveLabel}
               </div>
@@ -347,6 +448,82 @@ export default function NotesView() {
           </div>
         )}
       </div>
+
+      {/* Insert Overlay */}
+      {insertMode && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-4" onClick={() => setInsertMode(null)}>
+          <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" />
+          <div className="relative bg-[#1e293b] border border-slate-700 rounded-2xl p-6 w-full max-w-sm shadow-2xl animate-fade-in" onClick={e => e.stopPropagation()}>
+            <div className="flex items-start justify-between mb-4">
+              <h3 className="text-white font-semibold">
+                {insertMode === 'link' ? 'Insert Link' :
+                 insertMode === 'image' ? 'Insert Image' :
+                 insertMode === 'task' ? 'Insert Task Reference' :
+                 insertMode === 'resource' ? 'Insert Resource Reference' : 'Insert Project Reference'}
+              </h3>
+              <button onClick={() => setInsertMode(null)} className="p-1 text-slate-500 hover:text-slate-300 transition-colors">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            
+            <input
+              type="text"
+              autoFocus
+              value={insertValue}
+              onChange={e => setInsertValue(e.target.value)}
+              placeholder={
+                insertMode === 'link' ? 'https://example.com' :
+                insertMode === 'image' ? 'https://example.com/image.png' :
+                insertMode === 'task' ? 'Task ID (e.g., t-123)' :
+                insertMode === 'resource' ? 'Resource ID' : 'Project ID'
+              }
+              onKeyDown={e => {
+                if (e.key === 'Enter' && insertValue.trim() && editor) {
+                  if (insertMode === 'link') {
+                    editor.chain().focus().setLink({ href: insertValue.trim() }).run();
+                  } else if (insertMode === 'image') {
+                    editor.chain().focus().setImage({ src: insertValue.trim() }).run();
+                  } else if (insertMode === 'task') {
+                    editor.chain().focus().setLink({ href: `app://task/${insertValue.trim()}` }).insertContent(`@Task-${insertValue.trim()}`).run();
+                  } else if (insertMode === 'resource') {
+                    editor.chain().focus().setLink({ href: `app://resource/${insertValue.trim()}` }).insertContent(`@Resource-${insertValue.trim()}`).run();
+                  } else if (insertMode === 'project') {
+                    editor.chain().focus().setLink({ href: `app://project/${insertValue.trim()}` }).insertContent(`@Project-${insertValue.trim()}`).run();
+                  }
+                  setInsertMode(null);
+                } else if (e.key === 'Escape') {
+                  setInsertMode(null);
+                }
+              }}
+              className="w-full bg-slate-900 border border-slate-700 text-white text-sm rounded-lg px-3 py-2.5 focus:outline-none focus:border-blue-500 mb-4"
+            />
+            
+            <div className="flex gap-2">
+              <button onClick={() => setInsertMode(null)} className="flex-1 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium rounded-lg transition-colors">
+                Cancel
+              </button>
+              <button onClick={() => {
+                if (insertValue.trim() && editor) {
+                  if (insertMode === 'link') {
+                    editor.chain().focus().setLink({ href: insertValue.trim() }).run();
+                  } else if (insertMode === 'image') {
+                    editor.chain().focus().setImage({ src: insertValue.trim() }).run();
+                  } else if (insertMode === 'task') {
+                    editor.chain().focus().setLink({ href: `app://task/${insertValue.trim()}` }).insertContent(`@Task-${insertValue.trim()}`).run();
+                  } else if (insertMode === 'resource') {
+                    editor.chain().focus().setLink({ href: `app://resource/${insertValue.trim()}` }).insertContent(`@Resource-${insertValue.trim()}`).run();
+                  } else if (insertMode === 'project') {
+                    editor.chain().focus().setLink({ href: `app://project/${insertValue.trim()}` }).insertContent(`@Project-${insertValue.trim()}`).run();
+                  }
+                  setInsertMode(null);
+                }
+              }} className="flex-1 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium rounded-lg transition-colors">
+                Insert
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
