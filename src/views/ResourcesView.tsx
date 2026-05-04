@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Search, Plus, FolderKanban, CheckSquare, FileText, Link2, ExternalLink, Globe, File as FileIcon, Tag as TagIcon, LayoutGrid, List as ListIcon, X, CheckCircle2, ArrowRight } from 'lucide-react';
+import { Search, Plus, FolderKanban, CheckSquare, FileText, Link2, ExternalLink, Globe, File as FileIcon, Tag as TagIcon, LayoutGrid, X, ArrowRight } from 'lucide-react';
 import { Resource } from '../types';
-import { mockResources, mockProjects, mockTasks, mockNotes } from '../data/mockData';
+import { mockProjects } from '../data/mockData';
 import { useAppContext } from '../context/AppContext';
 
 export default function ResourcesView() {
-  const { activeResourceId, setActiveResourceId, navigateAndOpenProject, resources, setResources } = useAppContext();
+  const { activeResourceId, setActiveResourceId, navigateAndOpenProject, resources, setResources, tasks, notes, projects } = useAppContext();
   const [searchQuery, setSearchQuery] = useState("");
   const [filterType, setFilterType] = useState<'all' | 'url' | 'pdf'>('all');
   // UX-21: by-project filter
@@ -60,9 +60,10 @@ export default function ResourcesView() {
     setIsAddingResource(false);
   };
 
-  const activeProject = activeResource?.projectId ? mockProjects.find(p => p.id === activeResource.projectId) : null;
-  const linkedTasks = activeResource?.linkedTaskIds ? mockTasks.filter(t => activeResource.linkedTaskIds?.includes(t.id)) : [];
-  const linkedNotes = activeResource?.linkedNoteIds ? mockNotes.filter(n => activeResource.linkedNoteIds?.includes(n.id)) : [];
+  // L-12: derive from context state, not stale mock imports
+  const activeProject = activeResource?.projectId ? projects.find(p => p.id === activeResource.projectId) : null;
+  const linkedTasks = activeResource?.linkedTaskIds ? tasks.filter(t => activeResource.linkedTaskIds?.includes(t.id)) : [];
+  const linkedNotes = activeResource?.linkedNoteIds ? notes.filter(n => activeResource.linkedNoteIds?.includes(n.id)) : [];
 
   return (
     <div className="h-full flex gap-6 animate-fade-in pb-20 md:pb-0 overflow-hidden">
@@ -70,7 +71,7 @@ export default function ResourcesView() {
       {/* LEFT SIDEBAR: Filters & Types */}
       <div className="w-64 flex flex-col bg-[#1e293b]/40 border border-slate-800/80 rounded-2xl overflow-hidden shrink-0 hidden md:flex">
         <div className="p-4 border-b border-slate-800/80 flex flex-col gap-4 bg-slate-900/20">
-           <h3 className="font-semibold text-white flex items-center gap-2"><Link2 className="w-4 h-4 text-purple-400"/> Library</h3>
+           <h3 className="font-semibold text-white flex items-center gap-2"><Link2 className="w-4 h-4 text-purple-400"/> Resource Vault</h3>
         </div>
         
         <div className="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-6">

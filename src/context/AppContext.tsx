@@ -38,13 +38,6 @@ interface AppContextType {
   setGlobalSearchQuery: (q: string) => void;
   isSearchOpen: boolean;
   setIsSearchOpen: (open: boolean) => void;
-
-  // New Project inline creation
-  isCreatingProject: boolean;
-  setIsCreatingProject: (v: boolean) => void;
-  // New Resource inline creation
-  isCreatingResource: boolean;
-  setIsCreatingResource: (v: boolean) => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -70,9 +63,6 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   const [globalSearchQuery, setGlobalSearchQuery] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
 
-  // Inline creation flags
-  const [isCreatingProject, setIsCreatingProject] = useState(false);
-  const [isCreatingResource, setIsCreatingResource] = useState(false);
 
   const navigateAndOpenProject = (id: string) => {
     setActiveProjectId(id);
@@ -112,8 +102,6 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
       moveTask,
       globalSearchQuery, setGlobalSearchQuery,
       isSearchOpen, setIsSearchOpen,
-      isCreatingProject, setIsCreatingProject,
-      isCreatingResource, setIsCreatingResource,
     }}>
       {children}
     </AppContext.Provider>

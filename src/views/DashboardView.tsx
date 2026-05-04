@@ -1,23 +1,28 @@
 import { useState } from 'react';
-import { FolderKanban, FileText, CheckSquare, Activity, ArrowRight, Clock, Plus, X } from 'lucide-react';
+import { FolderKanban, FileText, Activity, ArrowRight, Clock, Plus, X, Flag } from 'lucide-react';
 import { Task } from '../types';
 import { useAppContext } from '../context/AppContext';
+import TaskDetailSlideOver from '../components/TaskDetailSlideOver';
 
 export default function DashboardView() {
   const {
-    setActiveTab, navigateAndOpenProject,
-    projects, tasks, setTasks, notes, navigateAndOpenNote,
+    setActiveTab, navigateAndOpenProject, navigateAndOpenNote,
+    projects, setProjects,
+    tasks, setTasks,
+    notes, setNotes,
   } = useAppContext();
 
   // Quick-action inline create states
   const [isCreatingTask, setIsCreatingTask] = useState(false);
   const [newTaskTitle, setNewTaskTitle] = useState('');
+  const [newTaskPriority, setNewTaskPriority] = useState<Task['priority']>('medium');
+  const [newTaskProjectId, setNewTaskProjectId] = useState('');
+  const [newTaskDueDate, setNewTaskDueDate] = useState('');
   const [isCreatingNote, setIsCreatingNote] = useState(false);
   const [newNoteTitle, setNewNoteTitle] = useState('');
   const [isCreatingProject, setIsCreatingProject] = useState(false);
   const [newProjectName, setNewProjectName] = useState('');
-
-  const { setProjects, navigateAndOpenResource, setNotes } = useAppContext();
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
 
   const todayTasks = tasks.filter(t => t.dateCategory === 'today');
   const upcomingTasks = tasks.filter(t => t.dateCategory === 'weekend' || t.dateCategory === 'upcoming');
@@ -46,17 +51,19 @@ export default function DashboardView() {
     const newTask: Task = {
       id: `t-${Date.now()}`,
       title: newTaskTitle.trim(),
-      projectId: null,
+      projectId: newTaskProjectId || null,
       dateCategory: 'today',
-      dueDate: new Date().toISOString(),
+      dueDate: newTaskDueDate ? new Date(newTaskDueDate).toISOString() : new Date().toISOString(),
       completed: false,
       status: 'todo',
-      priority: 'medium',
+      priority: newTaskPriority,
     };
     setTasks(prev => [...prev, newTask]);
     setNewTaskTitle('');
+    setNewTaskPriority('medium');
+    setNewTaskProjectId('');
+    setNewTaskDueDate('');
     setIsCreatingTask(false);
-    setActiveTab('tasks');
   };
 
   const handleCreateNote = () => {
@@ -111,16 +118,18 @@ export default function DashboardView() {
       {taskList.slice(0, 5).map(task => {
         const project = projects.find(p => p.id === task.projectId);
         return (
-          <label key={task.id} className="flex items-start gap-3 p-2.5 hover:bg-slate-800/50 rounded-lg cursor-pointer transition-colors group border border-transparent hover:border-slate-700/50">
-            {/* UX-07: controlled checkbox with real state update */}
+          <div key={task.id} className="flex items-start gap-3 p-2.5 hover:bg-slate-800/50 rounded-lg cursor-pointer transition-colors group border border-transparent hover:border-slate-700/50">
+            {/* Checkbox — toggles completion inline */}
             <input
               type="checkbox"
               checked={task.completed}
               onChange={() => toggleTaskComplete(task.id)}
+              onClick={e => e.stopPropagation()}
               className="mt-1 w-4 h-4 rounded border-slate-600 bg-slate-900/50 text-blue-500 focus:ring-blue-500/30 cursor-pointer flex-shrink-0"
               aria-label={`Mark "${task.title}" as ${task.completed ? 'incomplete' : 'complete'}`}
             />
-            <div className="flex-1 min-w-0">
+            {/* Clickable text area opens detail slide-over */}
+            <div className="flex-1 min-w-0" onClick={() => setSelectedTaskId(task.id)}>
               <p className={`text-sm truncate ${task.completed ? 'text-slate-500 line-through' : 'text-slate-200 group-hover:text-white transition-colors'}`}>{task.title}</p>
               <div className="flex items-center gap-3 mt-1">
                 {project && <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-slate-800 px-1.5 py-0.5 rounded">{project.name}</span>}
@@ -130,7 +139,7 @@ export default function DashboardView() {
                 </span>
               </div>
             </div>
-          </label>
+          </div>
         );
       })}
     </div>
@@ -150,10 +159,10 @@ export default function DashboardView() {
         <h3 className="text-slate-400 text-xs font-bold tracking-widest uppercase mb-4">Quick Actions</h3>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           
-          {/* Create Task */}
+          {/* Create Task — rich inline form, stays on Dashboard */}
           <div className="bg-gradient-to-br from-blue-600/20 to-blue-900/20 border border-blue-500/30 hover:border-blue-500/60 rounded-2xl p-4 transition-all shadow-lg">
             {isCreatingTask ? (
-              <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-2.5 animate-fade-in">
                 <input
                   autoFocus
                   type="text"
@@ -166,9 +175,31 @@ export default function DashboardView() {
                   placeholder="Task title..."
                   className="w-full bg-slate-900/70 border border-blue-500/50 rounded-xl px-3 py-2 text-sm text-white focus:outline-none placeholder-slate-500"
                 />
-                <div className="flex gap-2">
-                  <button onClick={handleCreateTask} className="flex-1 px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium rounded-lg transition-colors">Create & View</button>
-                  <button onClick={() => { setIsCreatingTask(false); setNewTaskTitle(''); }} className="p-1.5 text-slate-400 hover:text-red-400 transition-colors" aria-label="Cancel"><X className="w-4 h-4" /></button>
+                {/* Priority chips */}
+                <div className="flex gap-1.5">
+                  {(['high','medium','low'] as const).map(p => (
+                    <button key={p} onClick={() => setNewTaskPriority(p)}
+                      className={`flex-1 text-[10px] font-bold uppercase px-2 py-1 rounded-lg border transition-colors flex items-center justify-center gap-1 ${
+                        newTaskPriority === p
+                          ? p === 'high' ? 'bg-red-500/20 border-red-500/40 text-red-400' : p === 'medium' ? 'bg-amber-500/20 border-amber-500/40 text-amber-400' : 'bg-blue-500/20 border-blue-500/40 text-blue-400'
+                          : 'bg-slate-900 border-slate-700 text-slate-500 hover:bg-slate-800'
+                      }`}>
+                      <Flag className="w-2.5 h-2.5" /> {p}
+                    </button>
+                  ))}
+                </div>
+                {/* Project */}
+                <select value={newTaskProjectId} onChange={e => setNewTaskProjectId(e.target.value)}
+                  className="w-full bg-slate-900/70 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-300 focus:outline-none">
+                  <option value="">No Project</option>
+                  {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+                {/* Due date */}
+                <input type="date" value={newTaskDueDate} onChange={e => setNewTaskDueDate(e.target.value)}
+                  className="w-full bg-slate-900/70 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-300 focus:outline-none" />
+                <div className="flex gap-2 pt-1">
+                  <button onClick={handleCreateTask} className="flex-1 px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-lg transition-colors">Add Task</button>
+                  <button onClick={() => { setIsCreatingTask(false); setNewTaskTitle(''); }} className="p-1.5 text-slate-400 hover:text-red-400" aria-label="Cancel"><X className="w-4 h-4" /></button>
                 </div>
               </div>
             ) : (
@@ -352,6 +383,9 @@ export default function DashboardView() {
           </div>
         </div>
       </div>
+
+      {/* Task Detail Slide-over */}
+      <TaskDetailSlideOver taskId={selectedTaskId} onClose={() => setSelectedTaskId(null)} />
     </div>
   );
 }

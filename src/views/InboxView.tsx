@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Inbox, Trash2, ArrowRight, FolderKanban, CheckSquare, FileText, Lightbulb, Link2, MoreVertical, Archive, ChevronDown } from 'lucide-react';
+import { Inbox, Trash2, FolderKanban, CheckSquare, FileText, Lightbulb, Link2, MoreVertical, Archive, ChevronDown } from 'lucide-react';
 import { InboxItem, Note, Task, Resource } from '../types';
 import { useAppContext } from '../context/AppContext';
 
@@ -7,16 +7,14 @@ export default function InboxView() {
   const {
     setActiveTab, navigateAndOpenNote, navigateAndOpenResource,
     inboxItems: items, setInboxItems: setItems,
-    tasks, setTasks, notes, setNotes, resources, setResources,
+    setTasks, setNotes, setResources,
     projects,
   } = useAppContext();
   const [inputText, setInputText] = useState("");
   const [selectedType, setSelectedType] = useState<InboxItem['type']>('idea');
   const [activeDropdown, setActiveDropdown] = useState<number | null>(null);
-  // UX-16: archived items
   const [archivedItems, setArchivedItems] = useState<InboxItem[]>([]);
   const [showArchived, setShowArchived] = useState(false);
-  // UX-15: project assignment
   const [assigningProjectFor, setAssigningProjectFor] = useState<number | null>(null);
 
   const handleConvertToNote = (item: InboxItem) => {
@@ -88,12 +86,12 @@ export default function InboxView() {
       date: "Just now",
       type: selectedType
     };
-    setItems([newItem, ...items]);
+    setItems(prev => [newItem, ...prev]);
     setInputText("");
   };
 
   const deleteItem = (id: number) => {
-    setItems(items.filter(item => item.id !== id));
+    setItems(prev => prev.filter(item => item.id !== id));
   };
 
   const getIconForType = (type?: string) => {
@@ -194,48 +192,85 @@ export default function InboxView() {
                       <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Process Item</p>
                     </div>
                     
+                    {/* L-11: show recommended action first based on captured type */}
                     {item.type === 'link' ? (
                       <>
-                        <button onClick={() => handleConvertToResource(item)} className="w-full text-left px-4 py-2 text-xs font-medium text-slate-300 hover:bg-slate-700 hover:text-white flex items-center gap-2 transition-colors">
-                          <Link2 className="w-3.5 h-3.5 text-blue-400" /> Convert to Resource
-                        </button>
-                        <button onClick={() => handleConvertToNote(item)} className="w-full text-left px-4 py-2 text-xs font-medium text-slate-300 hover:bg-slate-700 hover:text-white flex items-center gap-2 transition-colors">
-                          <FileText className="w-3.5 h-3.5 text-emerald-400" /> Convert to Note
-                        </button>
-                        <button onClick={() => handleConvertToTask(item)} className="w-full text-left px-4 py-2 text-xs font-medium text-slate-300 hover:bg-slate-700 hover:text-white flex items-center gap-2 transition-colors">
-                          <CheckSquare className="w-3.5 h-3.5 text-purple-400" /> Convert to Task
-                        </button>
+                        <div className="px-3 py-1.5">
+                          <p className="text-[9px] font-bold uppercase tracking-wider text-purple-400 mb-1">✦ Recommended</p>
+                          <button onClick={() => handleConvertToResource(item)} className="w-full text-left px-3 py-2 text-xs font-medium text-white bg-purple-600/20 border border-purple-500/30 hover:bg-purple-600/40 rounded-lg flex items-center gap-2 transition-colors">
+                            <Link2 className="w-3.5 h-3.5 text-purple-400" /> Save to Resource Vault
+                          </button>
+                        </div>
+                        <div className="px-3 pb-1 space-y-1">
+                          <button onClick={() => handleConvertToNote(item)} className="w-full text-left px-3 py-2 text-xs font-medium text-slate-300 hover:bg-slate-700 hover:text-white rounded-lg flex items-center gap-2 transition-colors">
+                            <FileText className="w-3.5 h-3.5 text-emerald-400" /> Convert to Note
+                          </button>
+                          <button onClick={() => handleConvertToTask(item)} className="w-full text-left px-3 py-2 text-xs font-medium text-slate-300 hover:bg-slate-700 hover:text-white rounded-lg flex items-center gap-2 transition-colors">
+                            <CheckSquare className="w-3.5 h-3.5 text-blue-400" /> Convert to Task
+                          </button>
+                        </div>
+                      </>
+                    ) : item.type === 'task' ? (
+                      <>
+                        <div className="px-3 py-1.5">
+                          <p className="text-[9px] font-bold uppercase tracking-wider text-blue-400 mb-1">✦ Recommended</p>
+                          <button onClick={() => handleConvertToTask(item)} className="w-full text-left px-3 py-2 text-xs font-medium text-white bg-blue-600/20 border border-blue-500/30 hover:bg-blue-600/40 rounded-lg flex items-center gap-2 transition-colors">
+                            <CheckSquare className="w-3.5 h-3.5 text-blue-400" /> Convert to Task
+                          </button>
+                        </div>
+                        <div className="px-3 pb-1 space-y-1">
+                          {assigningProjectFor === item.id ? (
+                            <div className="bg-slate-900 rounded-lg p-2">
+                              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Assign to project:</p>
+                              <div className="space-y-1">
+                                {projects.map(p => (
+                                  <button key={p.id} onClick={() => { handleConvertToTask(item, p.id); setAssigningProjectFor(null); }} className="w-full text-left px-2 py-1 text-xs text-slate-300 hover:bg-slate-600 rounded flex items-center gap-2">
+                                    <div className={`w-2 h-2 rounded-full bg-gradient-to-br ${p.color}`}/> {p.name}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          ) : (
+                            <button onClick={() => setAssigningProjectFor(item.id)} className="w-full text-left px-3 py-2 text-xs font-medium text-slate-300 hover:bg-slate-700 hover:text-white rounded-lg flex items-center justify-between transition-colors">
+                              <div className="flex items-center gap-2"><FolderKanban className="w-3.5 h-3.5 text-purple-400" /> Assign to Project</div>
+                              <ChevronDown className="w-3 h-3" />
+                            </button>
+                          )}
+                          <button onClick={() => handleConvertToNote(item)} className="w-full text-left px-3 py-2 text-xs font-medium text-slate-300 hover:bg-slate-700 hover:text-white rounded-lg flex items-center gap-2 transition-colors">
+                            <FileText className="w-3.5 h-3.5 text-emerald-400" /> Convert to Note
+                          </button>
+                        </div>
                       </>
                     ) : (
                       <>
-                        <button onClick={() => handleConvertToTask(item)} className="w-full text-left px-4 py-2 text-xs font-medium text-slate-300 hover:bg-slate-700 hover:text-white flex items-center gap-2 transition-colors">
-                          <CheckSquare className="w-3.5 h-3.5 text-blue-400" /> Convert to Task
-                        </button>
-                        
-                        <button onClick={() => handleConvertToNote(item)} className="w-full text-left px-4 py-2 text-xs font-medium text-slate-300 hover:bg-slate-700 hover:text-white flex items-center gap-2 transition-colors">
-                          <FileText className="w-3.5 h-3.5 text-emerald-400" /> Convert to Note
-                        </button>
-                        
-                        {/* UX-15: Assign Project with real selector */}
-                        {assigningProjectFor === item.id ? (
-                          <div className="px-3 py-2">
-                            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Assign to project:</p>
-                            <div className="space-y-1">
-                              {projects.map(p => (
-                                <button key={p.id} onClick={() => { handleConvertToTask(item, p.id); setAssigningProjectFor(null); }} className="w-full text-left px-2 py-1 text-xs text-slate-300 hover:bg-slate-600 rounded flex items-center gap-2">
-                                  <div className={`w-2 h-2 rounded-full bg-gradient-to-br ${p.color}`}/> {p.name}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        ) : (
-                          <button onClick={() => setAssigningProjectFor(item.id)} className="w-full text-left px-4 py-2 text-xs font-medium text-slate-300 hover:bg-slate-700 hover:text-white flex items-center justify-between transition-colors">
-                            <div className="flex items-center gap-2">
-                              <FolderKanban className="w-3.5 h-3.5 text-purple-400" /> Assign Project
-                            </div>
-                            <ChevronDown className="w-3 h-3" />
+                        <div className="px-3 py-1.5">
+                          <p className="text-[9px] font-bold uppercase tracking-wider text-emerald-400 mb-1">✦ Recommended</p>
+                          <button onClick={() => handleConvertToNote(item)} className="w-full text-left px-3 py-2 text-xs font-medium text-white bg-emerald-600/20 border border-emerald-500/30 hover:bg-emerald-600/40 rounded-lg flex items-center gap-2 transition-colors">
+                            <FileText className="w-3.5 h-3.5 text-emerald-400" /> Convert to Note
                           </button>
-                        )}
+                        </div>
+                        <div className="px-3 pb-1 space-y-1">
+                          <button onClick={() => handleConvertToTask(item)} className="w-full text-left px-3 py-2 text-xs font-medium text-slate-300 hover:bg-slate-700 hover:text-white rounded-lg flex items-center gap-2 transition-colors">
+                            <CheckSquare className="w-3.5 h-3.5 text-blue-400" /> Convert to Task
+                          </button>
+                          {assigningProjectFor === item.id ? (
+                            <div className="bg-slate-900 rounded-lg p-2">
+                              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Assign to project:</p>
+                              <div className="space-y-1">
+                                {projects.map(p => (
+                                  <button key={p.id} onClick={() => { handleConvertToTask(item, p.id); setAssigningProjectFor(null); }} className="w-full text-left px-2 py-1 text-xs text-slate-300 hover:bg-slate-600 rounded flex items-center gap-2">
+                                    <div className={`w-2 h-2 rounded-full bg-gradient-to-br ${p.color}`}/> {p.name}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          ) : (
+                            <button onClick={() => setAssigningProjectFor(item.id)} className="w-full text-left px-3 py-2 text-xs font-medium text-slate-300 hover:bg-slate-700 hover:text-white rounded-lg flex items-center justify-between transition-colors">
+                              <div className="flex items-center gap-2"><FolderKanban className="w-3.5 h-3.5 text-purple-400" /> Assign to Project</div>
+                              <ChevronDown className="w-3 h-3" />
+                            </button>
+                          )}
+                        </div>
                       </>
                     )}
 

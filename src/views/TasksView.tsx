@@ -1,7 +1,8 @@
 import { useState, useRef } from 'react';
-import { Plus, Clock, X, List, LayoutGrid, Flag, FileText, Link2, ArrowRight, Trash2 } from 'lucide-react';
+import { Plus, Clock, X, List, LayoutGrid, Flag, FileText, Link2, ArrowRight, ArrowLeft, Trash2 } from 'lucide-react';
 import { Task } from '../types';
 import { useAppContext } from '../context/AppContext';
+import TaskDetailSlideOver from '../components/TaskDetailSlideOver';
 
 export default function TasksView() {
   const { tasks, setTasks, projects, moveTask } = useAppContext();
@@ -12,6 +13,7 @@ export default function TasksView() {
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskProjectId, setNewTaskProjectId] = useState<string>('');
   const [newTaskPriority, setNewTaskPriority] = useState<Task['priority']>('medium');
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   
   // UX-14: styled confirmation instead of window.confirm
   const [clearingColumn, setClearingColumn] = useState<Task['status'] | null>(null);
@@ -97,17 +99,26 @@ export default function TasksView() {
     return <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-blue-400 bg-blue-400/10 border border-blue-400/20 px-1.5 py-0.5 rounded"><Flag className="w-3 h-3" /> Low</span>;
   };
 
+  const deleteTask = (id: string) => setTasks(prev => prev.filter(t => t.id !== id));
+
+  const prevStatus: Record<Task['status'], Task['status'] | null> = {
+    'todo': null,
+    'in-progress': 'todo',
+    'done': 'in-progress',
+  };
+
   const renderTaskCard = (task: Task, isList: boolean = false, nextStatus: Task['status'] | null = null) => {
     const project = projects.find(p => p.id === task.projectId);
 
     if (isList) {
       return (
         <div key={task.id} className="bg-slate-900/80 border border-slate-700/50 hover:border-slate-600 rounded-xl p-4 transition-all group flex items-center justify-between shadow-sm">
-          <div className="flex items-center gap-4 flex-1">
+          <div className="flex items-center gap-4 flex-1 cursor-pointer" onClick={() => setSelectedTaskId(task.id)}>
             <input
               type="checkbox"
               checked={task.completed}
-              onChange={() => moveTask(task.id, task.completed ? 'todo' : 'done')}
+              onChange={e => { e.stopPropagation(); moveTask(task.id, task.completed ? 'todo' : 'done'); }}
+              onClick={e => e.stopPropagation()}
               className="w-5 h-5 rounded border-slate-600 bg-slate-900/50 text-blue-500 focus:ring-blue-500/30 cursor-pointer"
               aria-label={`Mark "${task.title}" as ${task.completed ? 'incomplete' : 'complete'}`}
             />
@@ -119,8 +130,8 @@ export default function TasksView() {
               {task.description && <p className="text-xs text-slate-500 mt-1 line-clamp-1">{task.description}</p>}
             </div>
           </div>
-          <div className="flex items-center gap-6">
-            <div className="flex gap-3 hidden md:flex">
+          <div className="flex items-center gap-3">
+            <div className="hidden md:flex gap-3">
               {task.linkedNotes && task.linkedNotes.length > 0 && <div className="flex items-center gap-1 text-slate-400 text-xs" title="Linked Notes"><FileText className="w-3.5 h-3.5"/>{task.linkedNotes.length}</div>}
               {task.linkedResources && task.linkedResources.length > 0 && <div className="flex items-center gap-1 text-slate-400 text-xs" title="Linked Resources"><Link2 className="w-3.5 h-3.5"/>{task.linkedResources.length}</div>}
             </div>
@@ -134,6 +145,14 @@ export default function TasksView() {
               <Clock className="w-3.5 h-3.5" />
               <span>{formatDueDate(task.dueDate)}</span>
             </div>
+            {/* Delete button */}
+            <button
+              onClick={() => deleteTask(task.id)}
+              className="p-1.5 text-slate-600 hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100 rounded-lg hover:bg-red-400/10"
+              aria-label="Delete task"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
           </div>
         </div>
       );
@@ -144,7 +163,8 @@ export default function TasksView() {
         key={task.id}
         draggable
         onDragStart={() => handleDragStart(task.id)}
-        className="bg-slate-900/80 border border-slate-700/50 hover:border-slate-600 rounded-xl p-4 transition-all group cursor-grab active:cursor-grabbing shadow-lg flex flex-col min-h-[140px]"
+        onClick={() => setSelectedTaskId(task.id)}
+        className="bg-slate-900/80 border border-slate-700/50 hover:border-slate-600 rounded-xl p-4 transition-all group cursor-pointer shadow-lg flex flex-col min-h-[140px]"
       >
         <div className="flex justify-between items-start mb-3">
           <div className="flex gap-2">
@@ -159,7 +179,7 @@ export default function TasksView() {
         <p className={`text-sm font-medium mb-1 ${task.completed ? 'text-slate-500 line-through' : 'text-slate-200'}`}>{task.title}</p>
         {task.description && <p className="text-xs text-slate-500 mb-3 line-clamp-2">{task.description}</p>}
 
-        <div className="flex items-center justify-between text-slate-500 mt-auto pt-3">
+        <div className="flex items-center justify-between text-slate-500 mt-auto pt-3" onClick={e => e.stopPropagation()}>
           <div className="flex gap-2">
             {task.linkedNotes && task.linkedNotes.length > 0 && <div title={`${task.linkedNotes.length} Notes`}><FileText className="w-3.5 h-3.5 text-slate-400" /></div>}
             {task.linkedResources && task.linkedResources.length > 0 && <div title={`${task.linkedResources.length} Resources`}><Link2 className="w-3.5 h-3.5 text-slate-400" /></div>}
@@ -169,11 +189,22 @@ export default function TasksView() {
               <Clock className="w-3.5 h-3.5" />
               <span>{formatDueDate(task.dueDate)}</span>
             </div>
-            {/* UX-13: Move to next column button */}
+            {/* Move backwards */}
+            {prevStatus[task.status] && (
+              <button
+                onClick={e => { e.stopPropagation(); moveTask(task.id, prevStatus[task.status]!); }}
+                className="p-1 rounded-lg bg-slate-800 hover:bg-slate-600 hover:text-white text-slate-500 transition-colors opacity-0 group-hover:opacity-100"
+                aria-label={`Move back to ${prevStatus[task.status]}`}
+                title="Move back"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+              </button>
+            )}
+            {/* Move forwards */}
             {nextStatus && (
               <button
                 onClick={e => { e.stopPropagation(); moveTask(task.id, nextStatus); }}
-                className="ml-1 p-1 rounded-lg bg-slate-800 hover:bg-blue-600 hover:text-white text-slate-400 transition-colors opacity-0 group-hover:opacity-100"
+                className="ml-0.5 p-1 rounded-lg bg-slate-800 hover:bg-blue-600 hover:text-white text-slate-400 transition-colors opacity-0 group-hover:opacity-100"
                 aria-label={`Move to ${columns.find(c => c.id === nextStatus)?.title}`}
                 title={`Move to ${columns.find(c => c.id === nextStatus)?.title}`}
               >
@@ -373,6 +404,9 @@ export default function TasksView() {
           ))}
         </div>
       )}
+
+      {/* Task Detail Slide-over */}
+      <TaskDetailSlideOver taskId={selectedTaskId} onClose={() => setSelectedTaskId(null)} />
     </div>
   );
 }

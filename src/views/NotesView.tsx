@@ -29,10 +29,8 @@ export default function NotesView() {
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [isAddingTag, setIsAddingTag] = useState(false);
   const [newTag, setNewTag] = useState('');
-  // UX-11: real dirty tracking
   const [saveStatus, setSaveStatus] = useState<'saved' | 'unsaved' | 'saving'>('saved');
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // UX-02: mobile list panel toggle
   const [showMobileList, setShowMobileList] = useState(false);
 
   const activeNote = notes.find(n => n.id === activeNoteId) ?? null;
@@ -61,7 +59,6 @@ export default function NotesView() {
     },
     onUpdate: ({ editor }) => {
       if (!activeNoteId) return;
-      // UX-11: mark dirty, debounce save
       setSaveStatus('unsaved');
       setNotes(prev => prev.map(n =>
         n.id === activeNoteId ? { ...n, content: editor.getJSON(), updatedAt: new Date().toISOString() } : n
@@ -106,7 +103,6 @@ export default function NotesView() {
     setShowMobileList(false);
   };
 
-  // UX-11: save status label
   const saveLabel = saveStatus === 'saving' ? 'Saving...' : saveStatus === 'unsaved' ? 'Unsaved changes' : 'Saved';
   const saveLabelColor = saveStatus === 'unsaved' ? 'text-amber-400' : 'text-slate-500';
 

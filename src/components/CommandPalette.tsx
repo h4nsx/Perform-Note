@@ -16,7 +16,7 @@ export default function CommandPalette() {
   // Open with Ctrl+P
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'p') {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
         e.preventDefault();
         setIsSearchOpen(true);
         setGlobalSearchQuery('');
